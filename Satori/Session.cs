@@ -50,6 +50,8 @@ namespace Satori
         /// <inheritdoc cref="ISession.SessionId"/>
         public string SessionId { get; private set; }
 
+        private readonly object _lockObject = new object();
+
         /// <inheritdoc cref="ISession.HasExpired"/>
         public bool HasExpired(DateTime offset)
         {
@@ -79,26 +81,29 @@ namespace Satori
         /// <inheritdoc cref="ISession.Update"/>
         public void Update(string authToken, string refreshToken)
         {
-            AuthToken = authToken;
-            RefreshToken = refreshToken;
-
-            var json = JwtUnpack(authToken);
-            var decoded = json.FromJson<Dictionary<string, object>>();
-            ExpireTime = Convert.ToInt64(decoded["exp"]);
-            IdentityId = decoded["iid"].ToString();
-            SessionId = decoded.TryGetValue("sid", out var sid) && sid != null ? sid.ToString() : string.Empty;
-
-            if (decoded.TryGetValue("iat", out var value))
+            lock (_lockObject)
             {
-                CreateTime = Convert.ToInt64(value);
-            }
+                AuthToken = authToken;
+                RefreshToken = refreshToken;
 
-            // Check in case clients have not updated to use refresh tokens yet.
-            if (!string.IsNullOrEmpty(refreshToken))
-            {
-                var json2 = JwtUnpack(refreshToken);
-                var decoded2 = json2.FromJson<Dictionary<string, object>>();
-                RefreshExpireTime = Convert.ToInt64(decoded2["exp"]);
+                var json = JwtUnpack(authToken);
+                var decoded = json.FromJson<Dictionary<string, object>>();
+                ExpireTime = Convert.ToInt64(decoded["exp"]);
+                IdentityId = decoded["iid"].ToString();
+                SessionId = decoded.TryGetValue("sid", out var sid) && sid != null ? sid.ToString() : string.Empty;
+
+                if (decoded.TryGetValue("iat", out var value))
+                {
+                    CreateTime = Convert.ToInt64(value);
+                }
+
+                // Check in case clients have not updated to use refresh tokens yet.
+                if (!string.IsNullOrEmpty(refreshToken))
+                {
+                    var json2 = JwtUnpack(refreshToken);
+                    var decoded2 = json2.FromJson<Dictionary<string, object>>();
+                    RefreshExpireTime = Convert.ToInt64(decoded2["exp"]);
+                }
             }
         }
 
