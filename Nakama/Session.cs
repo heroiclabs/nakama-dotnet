@@ -56,6 +56,8 @@ namespace Nakama
         /// <inheritdoc cref="ISession.UserId"/>
         public string UserId { get; private set; }
 
+        private readonly object _lockObject = new object();
+
         /// <inheritdoc cref="ISession.HasExpired"/>
         public bool HasExpired(DateTime offset)
         {
@@ -95,33 +97,36 @@ namespace Nakama
         /// <inheritdoc cref="ISession.Update"/>
         public void Update(string authToken, string refreshToken)
         {
-            AuthToken = authToken;
-            RefreshToken = refreshToken;
-
-            var json = JwtUnpack(authToken);
-            var decoded = json.FromJson<Dictionary<string, object>>();
-            ExpireTime = Convert.ToInt64(decoded["exp"]);
-            Username = decoded["usn"].ToString();
-            UserId = decoded["uid"].ToString();
-            if (decoded.ContainsKey("vrs") && decoded["vrs"] is Dictionary<string, object> dictionary)
+            lock (_lockObject)
             {
-                foreach (var variable in dictionary)
+                AuthToken = authToken;
+                RefreshToken = refreshToken;
+
+                var json = JwtUnpack(authToken);
+                var decoded = json.FromJson<Dictionary<string, object>>();
+                ExpireTime = Convert.ToInt64(decoded["exp"]);
+                Username = decoded["usn"].ToString();
+                UserId = decoded["uid"].ToString();
+                if (decoded.ContainsKey("vrs") && decoded["vrs"] is Dictionary<string, object> dictionary)
                 {
-                    Vars[variable.Key] = variable.Value.ToString();
+                    foreach (var variable in dictionary)
+                    {
+                        Vars[variable.Key] = variable.Value.ToString();
+                    }
                 }
-            }
 
-            if (decoded.ContainsKey("iat"))
-            {
-                CreateTime = Convert.ToInt64(decoded["iat"]);
-            }
+                if (decoded.ContainsKey("iat"))
+                {
+                    CreateTime = Convert.ToInt64(decoded["iat"]);
+                }
 
-            // Check in case clients have not updated to use refresh tokens yet.
-            if (!string.IsNullOrEmpty(refreshToken))
-            {
-                var json2 = JwtUnpack(refreshToken);
-                var decoded2 = json2.FromJson<Dictionary<string, object>>();
-                RefreshExpireTime = Convert.ToInt64(decoded2["exp"]);
+                // Check in case clients have not updated to use refresh tokens yet.
+                if (!string.IsNullOrEmpty(refreshToken))
+                {
+                    var json2 = JwtUnpack(refreshToken);
+                    var decoded2 = json2.FromJson<Dictionary<string, object>>();
+                    RefreshExpireTime = Convert.ToInt64(decoded2["exp"]);
+                }
             }
         }
 

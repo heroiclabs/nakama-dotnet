@@ -11,6 +11,9 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/) a
 ### Changed
 - Nakama: "ValidateSubscriptionAsync" returns every subscription the IAP provider validated.
 
+### Fixed
+- Nakama+Satori: Lock "Session.Update" so concurrent calls don't mix their tokens.
+
 ## [3.23.0] - 2026-11-08
 ### Added
 - Nakama: "ValidatePurchaseSamsungAsync" for Samsung Galaxy Store purchase validation.
